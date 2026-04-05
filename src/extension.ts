@@ -1,25 +1,42 @@
-// The module 'vscode' contains the VS Code extensibility API
-// Import the module and reference it with the alias vscode in your code below
+import console from 'console';
 import * as vscode from 'vscode';
 
-// This method is called when your extension is activated
-// Your extension is activated the very first time the command is executed
 export function activate(context: vscode.ExtensionContext) {
 
-	// Use the console to output diagnostic information (console.log) and errors (console.error)
-	// This line of code will only be executed once when your extension is activated
 	console.log('Congratulations, your extension "charas-translate" is now active!');
 
-	// The command has been defined in the package.json file
-	// Now provide the implementation of the command with registerCommand
-	// The commandId parameter must match the command field in package.json
 	const disposable = vscode.commands.registerCommand('charas-translate.helloWorld', () => {
-		// The code you place here will be executed every time your command is executed
-		// Display a message box to the user
+
 		vscode.window.showInformationMessage('Hello World from charas_translate!');
 	});
 
+	const hovertranslate = vscode.languages.registerHoverProvider('*', {
+		
+		async provideHover(document, position, token) {
+			const range = document.getWordRangeAtPosition(position);
+			if (!range) {
+                return null; // 単語の上じゃなければ何もしない
+            }
+			const word = document.getText(range);
+			try {
+				const url = `https://api.mymemory.translated.net/get?q=${word}&langpair=en|ja`;
+				const response = await fetch(url);
+				const data = await response.json();
+				const translation = data.responseData.translatedText;
+				if (translation) {
+					return new vscode.Hover(`Translation: ${translation}`);
+				}
+			} catch (error) {
+				console.error('Fetch error:', error);
+				return null; // ネットワークエラーなら何もしない
+			}
+			return null; // 辞書にない単語なら何もしない
+		}
+	});
+
+	context.subscriptions.push(hovertranslate);
 	context.subscriptions.push(disposable);
+
 }
 
 // This method is called when your extension is deactivated
